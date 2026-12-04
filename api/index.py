@@ -176,6 +176,7 @@ def dispatch_to_github(activity_id, owner_id, activity):
 def process_activity(activity_id, owner_id):
     activity = strava_get(f'/activities/{activity_id}')
     print(f"Fetched activity {activity_id} ({activity.get('sport_type')}).")
+    owner_id = owner_id or (activity.get('athlete') or {}).get('id')
     dispatch_to_github(activity_id, owner_id, activity)
     print(f"Triggered GitHub Action for activity {activity_id}.")
 
@@ -301,6 +302,23 @@ def auth_callback():
     except Exception:
         return 'Got new tokens, but Redis is not reachable, so they could not be saved. Check REDIS_URL.', 500
     return 'Strava connected. New tokens saved. Check /health.', 200
+
+
+@app.route('/sync')
+def sync_one():
+    """Manually (re)send one activity to GitHub, e.g. to backfill missed ones."""
+    if not _key_ok(request.args.get('key')):
+        return 'Forbidden', 403
+    activity_id = request.args.get('id', '')
+    if not activity_id.isdigit():
+        return 'Missing or invalid id', 400
+    try:
+        process_activity(int(activity_id), STRAVA_ATHLETE_ID)
+    except AuthError as e:
+        return jsonify({'status': 'auth_error', 'error': str(e)}), 401
+    except Exception as e:
+        return jsonify({'status': 'error', 'error': repr(e)}), 502
+    return jsonify({'status': 'dispatched', 'activity_id': int(activity_id)}), 200
 
 
 @app.route('/subscribe')

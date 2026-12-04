@@ -12,6 +12,7 @@ sport type, start date, average speed, decoded route).
 | `GET/POST /strava_webhook` | Strava webhook (subscription validation + events) |
 | `GET /health` | Checks Redis, Strava tokens and the webhook subscription (503 if anything is broken) |
 | `GET /auth?key=ADMIN_KEY` | (Re)connect your Strava account; stores fresh tokens in Redis |
+| `GET /sync?key=ADMIN_KEY&id=ACTIVITY_ID` | Manually send one activity to GitHub (backfill after an outage; send one at a time so the workflow pushes don't collide) |
 | `GET /subscribe?key=ADMIN_KEY` | Creates the Strava webhook subscription for this deployment |
 
 ## Environment variables
