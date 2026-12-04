@@ -1,28 +1,44 @@
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fvercel%2Fexamples%2Ftree%2Fmain%2Fpython%2Fflask3&demo-title=Flask%203%20%2B%20Vercel&demo-description=Use%20Flask%203%20on%20Vercel%20with%20Serverless%20Functions%20using%20the%20Python%20Runtime.&demo-url=https%3A%2F%2Fflask3-python-template.vercel.app%2F&demo-image=https://assets.vercel.com/image/upload/v1669994156/random/flask.png)
+# strava-activity-sync
 
-# Flask + Vercel
+Flask app on Vercel that receives Strava webhook events for new activities,
+fetches each activity from the Strava API and triggers a GitHub Actions
+workflow via `repository_dispatch` with a compact payload (name, distance,
+sport type, start date, average speed, decoded route).
 
-This example shows how to use Flask 3 on Vercel with Serverless Functions using the [Python Runtime](https://vercel.com/docs/concepts/functions/serverless-functions/runtimes/python).
+## Endpoints
 
-## Demo
+| Path | Purpose |
+|---|---|
+| `GET/POST /strava_webhook` | Strava webhook (subscription validation + events) |
+| `GET /health` | Checks Redis, Strava tokens and the webhook subscription (503 if anything is broken) |
+| `GET /auth?key=ADMIN_KEY` | (Re)connect your Strava account; stores fresh tokens in Redis |
+| `GET /subscribe?key=ADMIN_KEY` | Creates the Strava webhook subscription for this deployment |
 
-https://flask-python-template.vercel.app/
+## Environment variables
 
-## How it Works
+| Name | Notes |
+|---|---|
+| `REDIS_URL` | Redis used to store the rotating Strava tokens |
+| `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET` | From strava.com/settings/api |
+| `STRAVA_VERIFY_TOKEN` | Any secret string, used for webhook validation |
+| `STRAVA_INITIAL_ACCESS_TOKEN`, `STRAVA_INITIAL_REFRESH_TOKEN` | Fallback only, when Redis has no tokens |
+| `ADMIN_KEY` | Optional; protects `/auth` and `/subscribe` (defaults to `STRAVA_VERIFY_TOKEN`) |
+| `STRAVA_ATHLETE_ID` | Optional; only accept events / logins from this athlete |
+| `GITHUB_TOKEN`, `GITHUB_REPO_OWNER`, `GITHUB_REPO_NAME`, `GITHUB_EVENT_TYPE` | Target of the `repository_dispatch` |
 
-This example uses the Web Server Gateway Interface (WSGI) with Flask to enable handling requests on Vercel with Serverless Functions.
+## Recovering after an outage
 
-## Running Locally
+1. Make sure the production URL is public (Vercel → Deployment Protection → Standard).
+2. Open `/health`.
+3. `tokens` broken → open `/auth?key=...` and approve. The Strava app's
+   *Authorization Callback Domain* must be the deployment's domain
+   (e.g. `strava-activity-sync.vercel.app`).
+4. `subscription: missing` → open `/subscribe?key=...`.
+5. `redis` broken → reconnect a Redis database in Vercel and update `REDIS_URL`.
+
+## Running locally
 
 ```bash
-npm i -g vercel
-vercel dev
+pip install -r requirements.txt
+python api/index.py   # http://localhost:5000
 ```
-
-Your Flask application is now available at `http://localhost:3000`.
-
-## One-Click Deploy
-
-Deploy the example using [Vercel](https://vercel.com?utm_source=github&utm_medium=readme&utm_campaign=vercel-examples):
-
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fvercel%2Fexamples%2Ftree%2Fmain%2Fpython%2Fflask3&demo-title=Flask%203%20%2B%20Vercel&demo-description=Use%20Flask%203%20on%20Vercel%20with%20Serverless%20Functions%20using%20the%20Python%20Runtime.&demo-url=https%3A%2F%2Fflask3-python-template.vercel.app%2F&demo-image=https://assets.vercel.com/image/upload/v1669994156/random/flask.png)
