@@ -230,9 +230,10 @@ def health():
         status['redis'] = f'error: {e.__class__.__name__}'
 
     try:
-        tokens = valid_tokens()
+        athlete = strava_get('/athlete')  # real API call, refreshes on 401
         status['tokens'] = 'ok'
-        status['token_expires_at'] = tokens.get('expires_at')
+        status['athlete_id'] = athlete.get('id')
+        status['token_expires_at'] = get_tokens().get('expires_at')
     except AuthError as e:
         status['tokens'] = f'needs re-authorization: {e}'
     except Exception as e:
